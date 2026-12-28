@@ -1,0 +1,18 @@
+# Cloudflare Worker 設定：推上 main 分支後，Cloudflare 會用這份設定自動部署
+name = "dark-sky-6458"
+main = "src/worker.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
+
+# 後台內容、帳號、圖片、學員資料都存在這個 KV（不在 GitHub 裡）
+[[kv_namespaces]]
+binding = "KV"
+id = "aaf6de16ff9a486c9fe1bb2b256a9966"
+
+# 前台、後台與表單程式當作文字檔匯入
+[[rules]]
+type = "Text"
+globs = ["**/*.html", "**/*.client.js"]
+fallthrough = false
+
+# SETUP_CODE 是機密，放在 Cloudflare 的 Secrets 裡，不寫在這裡
