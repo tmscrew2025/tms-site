@@ -1,50 +1,66 @@
 # TMS 舞蹈工作室網站
 
-前台：https://dark-sky-6458.tmscrew2025.workers.dev
-後台：https://dark-sky-6458.tmscrew2025.workers.dev/admin
+淡水的街舞教室 TMS 的官方網站。學員可以看課表、老師和方案，直接在網站裡預約課程、購買課堂、申辦會員卡；資料會送進工作室原本使用的 Google 表單回應試算表。工作人員用後台就能改網站的文字、圖片和課表，不用寫程式。
 
-整個網站是一支 Cloudflare Worker（`dark-sky-6458`）。**推上 `main` 分支後，Cloudflare 會自動部署**，約 1 分鐘內上線。
+- 網站：https://dark-sky-6458.tmscrew2025.workers.dev
+- 後台：https://dark-sky-6458.tmscrew2025.workers.dev/admin
 
-## 什麼東西放在哪裡
+| 首頁 | 網站內預約 | 後台 |
+|---|---|---|
+| ![網站首頁](docs/images/home.webp) | ![預約表單](docs/images/form.webp) | ![後台](docs/images/admin.webp) |
+
+## 可以做什麼
+
+- **學員**：看每天的課表、老師介紹、方案價格和活動公告；按「預約」「購買」就在網站裡填表，送出後看到預約內容摘要。
+- **工作人員**：在後台改首頁大圖輪播、標語、活動橫幅、課表、老師、方案、聯絡資料；手機和電腦都能用，發布後約 1 分鐘上線，發錯可以還原上一版。
+- **學員資料**：每一筆報名都依手機號碼歸到同一位學員，後台「學員」分頁可以搜尋，看每個人報過哪些課。
+
+## 怎麼運作
+
+```
+學員打開網站 → Cloudflare Worker 把 KV 裡的最新內容放進網頁
+學員按「預約」→ 網站照 Google 表單的題目產生填寫頁（課程已選好）
+            → 送出後由伺服器代送到 Google 表單 → 回應試算表多一列
+                                         → 後台「學員」記下這筆
+工作人員在後台按「發布」→ 內容存進 KV → 網站更新
+程式碼推上 GitHub 的 main → Cloudflare 自動部署
+```
+
+網站只有一支 Cloudflare Worker，前台、後台和 API 都在裡面，不需要另外的主機或資料庫。題目、選項和分支都以 Google 表單為準：表單改了，在後台按「同步」就會跟著改。
+
+## 東西放在哪裡
 
 | 內容 | 放在哪 | 怎麼改 |
 |---|---|---|
-| 文字、圖片、課表、老師、方案、表單連結 | Cloudflare KV | 在後台改，按「發布」 |
-| 帳號、學員資料、上傳的圖片 | Cloudflare KV | 後台 |
-| 網站的程式與版面 | 這個 GitHub 儲存庫 | 改程式碼後推上 `main` |
-| 帳號設定碼 `SETUP_CODE` | Cloudflare Secrets | Cloudflare 後台 → Worker → 設定 → 變數與機密 |
+| 文字、圖片、課表、老師、方案、表單設定 | Cloudflare KV | 後台改，按「發布」 |
+| 後台帳號、學員資料、上傳的圖片 | Cloudflare KV | 後台 |
+| 報名資料 | Google 表單的回應試算表 | Google 試算表 |
+| 網站程式與版面 | 這個儲存庫 | 改程式推上 `main` |
+| 帳號設定碼 `SETUP_CODE` | Cloudflare Secrets | Cloudflare → Worker → 設定 |
 
-所以只改內容的話不用碰 GitHub；GitHub 是給版面、功能的修改用的。
+日常營運只會用到後台；這個儲存庫是改版面或加功能時才用。
 
-## 檔案
+## 專案內容
 
-```
-src/worker.js              伺服器端：路由、登入、內容 API、圖片、表單送出、學員資料
-src/default.json           KV 沒有內容時用的預設內容
-src/client/front.html      前台頁面（已壓縮）
-src/client/admin.html      後台頁面（已壓縮）
-src/client/forms.client.js 網站內的表單填寫視窗（/forms.js）
-wrangler.toml              Cloudflare 部署設定（Worker 名稱、KV 綁定）
-```
-
-`front.html` 裡的 `"__TMS_CONTENT__"` 會在每次載入時被換成 KV 裡的內容，不要刪掉。
+| 位置 | 內容 |
+|---|---|
+| [src/](src/README.md) | 網站程式：伺服器、前台、後台、網站內表單 |
+| [docs/](docs) | [後台使用說明](docs/後台使用說明.md)、[每月更新課表](docs/每月更新課表.md)、[部署與還原](docs/部署與還原.md) |
+| `wrangler.toml` | Cloudflare 部署設定：Worker 名稱、KV 綁定 |
+| `package.json` | 本機測試與手動部署的指令 |
 
 ## 本機測試
 
 ```bash
 npm install
-npm run dev          # http://localhost:8787 ，用本機的假 KV，不會動到正式資料
+npm run dev     # http://localhost:8787 ，用本機的假資料，不會動到正式網站
 ```
 
-本機第一次建立後台帳號需要設定碼：在專案根目錄建立 `.dev.vars`，寫一行 `SETUP_CODE=任意測試碼`（這個檔案不會被上傳）。
+第一次建立後台帳號需要設定碼：在專案根目錄建立 `.dev.vars`，寫一行 `SETUP_CODE=任意測試碼`（這個檔案不會上傳）。
 
-## 手動部署（通常不需要）
+## 注意事項
 
-```bash
-npx wrangler login
-npm run deploy
-```
-
-## 表單
-
-預約、購課、會員卡三份 Google 表單在後台「表單」分頁設定。改了表單的題目或選項，要回後台按「同步」再發布。學員在網站內填寫，伺服器會代為送到 Google 表單，資料進回應試算表。Google 表單不能開啟「限制只能回覆 1 次」或「收集已驗證的電子郵件」，否則會被 Google 擋下（401）。
+- Google 表單不能開「限制只能回覆 1 次」或「收集已驗證的電子郵件」，否則 Google 會擋下網站代送的資料（錯誤 401）。
+- 表單裡的圖片（課表、使用規範等）Google 不開放讀取，要在後台「表單」分頁另外上傳一份，網站才會顯示。
+- Cloudflare 免費方案每次請求的運算時間很短，所以密碼雜湊次數設得比一般低（20,000 次），並有登入次數限制。
+- 只有 `main` 分支會部署。預覽建置關閉，因為預覽版會共用正式網站的 KV 資料。
