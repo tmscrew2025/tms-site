@@ -1,5 +1,7 @@
 # TMS 精華剪輯站
 
+網址：https://tms-highlight.tmscrew2025.workers.dev
+
 這個分支（`highlight`）和官網（`main`）是兩個獨立網站。推上這個分支只會更新 Cloudflare 的 `tms-highlight`。
 
 - `public/config.js`：Google 用戶端 ID 與毛片、音樂資料夾網址
