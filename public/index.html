@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TMS 精華剪輯站</title><meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23E8834A'/%3E%3Cpath d='M12 9l11 7-11 7z' fill='%23FFF6EA'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Bebas+Neue&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"mediabunny":"./vendor/mediabunny.min.mjs"}}</script>
+</head><body>
+<header>
+  <div class="brand"><b>TMS</b><h1>精華剪輯站</h1></div>
+  <nav><button id="goPick" class="on">1 選素材</button><button id="goEdit" disabled>2 修片段</button></nav>
+  <button id="openSet" class="ghost">設定</button>
+</header>
+
+<main id="pick">
+  <section class="card" id="rawBox">
+    <div class="hd"><h2>毛片</h2><span id="rawCount" class="muted"></span></div>
+    <div class="src"><button class="btn drive" data-drive="raw">開啟雲端毛片</button><label class="btn alt">從這台裝置選<input type="file" id="rawFile" accept="video/*,.mov,.mp4,.m4v" multiple></label></div>
+    <div id="rawPath" class="path"></div>
+    <div id="rawList" class="clips"><p class="empty">把同一次課程或活動的 iPhone 毛片選進來。片段多、長短不一都可以。</p></div>
+  </section>
+  <section class="card" id="musBox">
+    <div class="hd"><h2>背景音樂</h2></div>
+    <div class="src"><button class="btn drive" data-drive="music">開啟雲端音樂</button><label class="btn alt">從這台裝置選<input type="file" id="musFile" accept="audio/*,.mp3,.m4a,.wav" multiple></label></div>
+    <div id="musPath" class="path"></div>
+    <div id="musList" class="songs"></div>
+  </section>
+</main>
+<div id="go">
+  <fieldset><legend>長度</legend><div class="seg" id="optLen"><button data-v="30">30 秒</button><button data-v="35" class="on">35 秒</button><button data-v="40">40 秒</button></div></fieldset>
+  <fieldset><legend>切換速度</legend><div class="seg" id="optPace"><button data-v="slow">慢</button><button data-v="mid" class="on">中</button><button data-v="fast">快</button></div></fieldset>
+  <fieldset><legend>保留人聲</legend><div class="seg" id="optVoice"><button data-v="0">不用</button><button data-v="2" class="on">2 段</button><button data-v="4">4 段</button></div></fieldset>
+  <button id="auto" class="big" disabled>快速剪輯</button>
+</div>
+
+<main id="edit" hidden>
+  <section id="stage">
+    <div id="phone"><video playsinline preload="auto"></video><video playsinline preload="auto"></video><button id="playBig" aria-label="播放">▶</button></div>
+    <div class="ctl"><button id="play" class="btn">播放</button><span id="clock">0.0 / 0.0 秒</span></div>
+  </section>
+  <section id="side" class="card">
+    <div class="tabs" role="tablist"><button data-tab="swap" class="on">換片段</button><button data-tab="voice">有趣人聲</button><button data-tab="music">音樂</button><button data-tab="mix">音量</button></div>
+    <div id="panel"></div>
+  </section>
+  <section id="line">
+    <div class="bar"><button id="undo" class="btn alt">復原</button><button id="redo" class="btn alt">重做</button><button id="again" class="btn alt">換一版</button><span id="total"></span><button id="export" class="btn hot">輸出影片</button></div>
+    <div id="track"><div id="inner"><div id="segs"></div><div id="ticks"></div><div id="head"></div></div></div>
+  </section>
+</main>
+
+<dialog id="busy"><h3 id="busyT">處理中</h3><progress id="busyP" max="1" value="0"></progress><p id="busyS" class="muted"></p><button id="busyX" class="btn alt">取消</button></dialog>
+<dialog id="setD"><h3>連接 Google 雲端</h3><p class="muted">由管理的人填一次。填好後按「複製設定檔」，把內容貼進網站的 config.js 再上傳，所有員工就不用自己填。</p>
+  <label>Google 用戶端 ID<input id="sId" placeholder="1234-abc.apps.googleusercontent.com" autocomplete="off"></label>
+  <label>毛片資料夾網址<input id="sRaw" placeholder="https://drive.google.com/drive/folders/…" autocomplete="off"></label>
+  <label>背景音樂資料夾網址<input id="sMus" placeholder="https://drive.google.com/drive/folders/…" autocomplete="off"></label>
+  <div class="row"><button class="btn" id="sSave">儲存</button><button class="btn alt" id="sCopy">複製設定檔</button><button class="btn alt" id="sClean">清除已下載影片</button><button class="btn alt" id="sClose">關閉</button></div><p id="sMsg" class="muted"></p></dialog>
+<dialog id="outD"><h3 id="outT">輸出影片</h3><div id="outB"></div></dialog>
+<div id="toast" role="status"></div>
+<script type="module" src="app.js"></script>
+</body></html>

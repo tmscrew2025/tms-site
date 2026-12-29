@@ -1,0 +1,7 @@
+# TMS 精華剪輯站（純靜態網站）。推上 highlight 分支後，Cloudflare 會自動更新 tms-highlight
+name = "tms-highlight"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[assets]
+directory = "./public"
