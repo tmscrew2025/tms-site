@@ -73,7 +73,7 @@ export async function analyzeClip(clip, { step = 1, onProgress = () => {}, signa
       prev = g;
       if (dance) {
         const ps = tr.people(c.canvas), bgb = { x: 0, y: 0, w: c.canvas.width, h: c.canvas.height * .3 }; for (const p of ps) p.g = tr.gray(c.canvas, p);
-        cur = { s: clip.samples[clip.samples.length - 1], ps, bgb, bg: tr.gray(c.canvas, bgb) }; cur.s.dance = 0;
+        cur = { s: clip.samples[clip.samples.length - 1], ps, bgb, bg: tr.gray(c.canvas, bgb) }; cur.s.dance = 0; if (ps.length) cur.s.fy = Math.round(100 * clamp(ps.reduce((a, p) => a + p.y + p.h / 2, 0) / ps.length / c.canvas.height, 0, 1));
       }
     }
     i++; onProgress(.7 * i / times.length);

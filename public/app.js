@@ -200,7 +200,8 @@ const jump = (from, to) => () => { if (!from().length) return; to().push(snap())
 $('#undo').onclick = jump(() => hist, () => fut); $('#redo').onclick = jump(() => fut, () => hist);
 $('#again').onclick = () => { const keep = P.segs.map((seg, i) => ({ seg, i })).filter(k => k.seg.lock); change(() => { const b0 = P.beat0; P = E.autoEdit(clips, music, { ...opt, keep, shuffle: true }); if (movedStart) P.beat0 = b0; sel = P.segs[0].id; }, { at: 0 }); toast(keep.length ? `換好了，鎖定的 ${keep.length} 段沒有動` : '換好了一版，不喜歡可以按復原'); };
 let movedStart = false;
-const thumb = (c, t) => c.samples.reduce((a, b) => Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a).thumb;
+const sampleAt = (c, t) => c.samples.reduce((a, b) => Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a), thumb = (c, t) => sampleAt(c, t).thumb;
+const focusY = (c, t) => `50% ${Math.min(100, (sampleAt(c, t).fy ?? 50) * 1.15)}%`; // 縮圖對準人，不要照到天花板
 const mark = id => $$('.sg').forEach(n => n.classList.toggle('sel', n.dataset.id === (player.playing ? id : sel)));
 
 function draw(key) {
@@ -208,7 +209,7 @@ function draw(key) {
   const ok = P.total >= 29.95 && P.total <= 40.05; $('#total').classList.toggle('bad', !ok); $('#total').textContent = `${P.segs.length} 段，共 ${f1(P.total)} 秒` + (ok ? '' : P.total < 30 ? '（不到 30 秒）' : '（超過 40 秒）');
   $('#segs').replaceChildren(...P.segs.map((s, i) => {
     const c = clipOf(s), n = el('button', { className: 'sg' + (s.kind === 'voice' ? ' voice' : '') + (s.lock ? ' lock' : '') + (s.id === sel ? ' sel' : ''), draggable: true, title: `第 ${i + 1} 段，${f1(s.d)} 秒，${c.name}`, ariaLabel: `第 ${i + 1} 段` });
-    n.dataset.id = s.id; n.style.width = 100 * s.d / P.total + '%'; n.style.backgroundImage = `url(${thumb(c, s.start + s.d / 2)})`;
+    n.dataset.id = s.id; n.style.width = 100 * s.d / P.total + '%'; n.style.backgroundImage = `url(${thumb(c, s.start + s.d / 2)})`; n.style.backgroundPosition = focusY(c, s.start + s.d / 2);
     n.onclick = () => { sel = s.id; player.stop(true); player.seek(s.t + .01); if (tab !== 'voice') tab = 'swap'; draw(); };
     n.ondragstart = e => { e.dataTransfer.setData('text/x-seg', s.id); e.dataTransfer.effectAllowed = 'move'; }; n.ondragover = e => { if (e.dataTransfer.types.includes('text/x-seg')) { e.preventDefault(); n.classList.add('over'); } }; n.ondragleave = () => n.classList.remove('over');
     n.ondrop = e => { const id = e.dataTransfer.getData('text/x-seg'); if (!id) return; e.preventDefault(); if (id !== s.id) change(() => { const a = P.segs.findIndex(x => x.id === id), [m] = P.segs.splice(a, 1); P.segs.splice(i, 0, m); sel = id; }); };
@@ -225,7 +226,7 @@ function panel() { const top = $('#panel').scrollTop, was = $('#panel').dataset.
 const PANEL = {
   swap() {
     const i = P.segs.findIndex(s => s.id === sel), s = P.segs[i], c = clipOf(s), q = () => P.segs.find(x => x.id === sel), b = (t, fn, dis, cls = '') => el('button', { className: 'sm ' + cls, textContent: t, disabled: !!dis, onclick: fn });
-    const box = el('u'), film = el('div', { className: 'film', title: '拖拉選擇要用哪一段' }), N = 14; for (let k = 0; k < N; k++) film.append(el('img', { src: thumb(c, c.dur * (k + .5) / N), alt: '' })); film.append(box);
+    const box = el('u'), film = el('div', { className: 'film', title: '拖拉選擇要用哪一段' }), N = 14; for (let k = 0; k < N; k++) film.append(el('img', { src: thumb(c, c.dur * (k + .5) / N), alt: '', style: 'object-position:' + focusY(c, c.dur * (k + .5) / N) })); film.append(box);
     const place = () => { const s = q(); box.style.left = 100 * s.start / c.dur + '%'; box.style.width = Math.min(100, 100 * s.d / c.dur) + '%'; }; place();
     const setStart = v => { change(() => { q().start = v; }, { key: 'start' + sel }); place(); rs.querySelector('b').textContent = f1(q().start) + ' 秒'; rs.querySelector('input').value = q().start; };
     const mv = e => { const r = film.getBoundingClientRect(); setStart((e.clientX - r.left) / r.width * c.dur - q().d / 2); }; film.onpointerdown = e => { film.setPointerCapture(e.pointerId); mv(e); }; film.onpointermove = e => { if (film.hasPointerCapture(e.pointerId)) mv(e); };
