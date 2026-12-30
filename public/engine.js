@@ -3,7 +3,9 @@ import * as MB from 'mediabunny';
 import { loadDanceModel, tracker, boxMotion, danceScore } from './dance.js';
 
 export const W = 1080, H = 1920, FPS = 30, MIN_LEN = 30, MAX_LEN = 40;
-const tick = () => new Promise(r => setTimeout(r));
+// 讓畫面喘口氣。不用 setTimeout：分頁切到背景時會被瀏覽器拖慢成一秒一次
+const mc = new MessageChannel(), waits = []; mc.port1.onmessage = () => waits.shift()?.();
+const tick = () => new Promise(r => { waits.push(r); mc.port2.postMessage(0); });
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
 const newInput = blob => new MB.Input({ source: new MB.BlobSource(blob), formats: MB.ALL_FORMATS });
