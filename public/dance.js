@@ -62,3 +62,16 @@ export function posture(p) {
   if (torso < .25) return { kind: '?', s: .2 };
   return { kind: 'sit', s: .08 };
 }
+
+// 一個瞬間的舞蹈分數：取跳得最明顯的人。m 是 0.27 秒內身體附近的畫面變化，bgm 是背景變化（手持晃動）
+export function danceScore(ps, bgm, W) {
+  let best = 0, movers = 0;
+  for (const p of ps) {
+    const mv = clamp((p.m - bgm * 1.2 - 5) / 22, 0, 1), k = posture(p).kind;
+    let s = k === 'invert' ? .62 + .38 * mv : k === 'support' ? .4 + .5 * mv : k === 'stand' ? .1 + .7 * mv : k === 'lie' ? .05 + .25 * mv : .08 + .35 * mv;
+    if (p.x < W * .012 || p.x + p.w > W * .988) s *= .6; // 只拍到半個人
+    if (k === 'stand' && mv > .3) movers++;
+    best = Math.max(best, s);
+  }
+  return clamp(best + Math.min(.12, Math.max(0, movers - 1) * .04), 0, 1); // 一群人一起跳再加一點
+}

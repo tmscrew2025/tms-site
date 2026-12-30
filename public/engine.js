@@ -1,5 +1,6 @@
 // 剪輯引擎：分析毛片、抓音樂節拍、自動剪輯、輸出 MP4。全部在瀏覽器裡完成，影片不會上傳。
 import * as MB from 'mediabunny';
+import { loadDanceModel, tracker, boxMotion, danceScore } from './dance.js';
 
 export const W = 1080, H = 1920, FPS = 30, MIN_LEN = 30, MAX_LEN = 40;
 const tick = () => new Promise(r => setTimeout(r));
@@ -49,10 +50,17 @@ export async function analyzeClip(clip, { step = 1, onProgress = () => {}, signa
   const tw = 144, th = Math.max(2, Math.round(tw * clip.h / clip.w / 2) * 2);
   const cv = Object.assign(document.createElement('canvas'), { width: tw, height: th });
   const cx = cv.getContext('2d', { willReadFrequently: true });
-  const sink = new MB.CanvasSink(v, { width: tw, height: th, fit: 'fill', poolSize: 2 });
-  clip.samples = []; let prev = null, i = 0;
-  for await (const c of sink.canvasesAtTimestamps(times)) {
+  // 舞蹈辨識要看清楚人，所以用較大的畫面；每個取樣點再多看 0.27 秒後那一格，量動作幅度
+  const dance = await loadDanceModel(), k0 = dance ? Math.min(1, 1080 / Math.min(clip.w, clip.h)) : tw / clip.w, GAP = .27;
+  clip.danceModel = !!dance;
+  const sink = new MB.CanvasSink(v, { width: dance ? Math.round(clip.w * k0 / 2) * 2 : tw, height: dance ? Math.round(clip.h * k0 / 2) * 2 : th, fit: 'fill', poolSize: 2 }), tr = dance && tracker(dance);
+  clip.samples = []; let prev = null, i = 0, cur = null, n2 = 0;
+  for await (const c of sink.canvasesAtTimestamps(dance ? times.flatMap(t => [t, t + GAP]) : times)) {
     signal?.throwIfAborted();
+    if (dance && n2++ % 2) { // 第二格：只算動作
+      if (c && cur) { const w = c.canvas.width; cur.s.dance = danceScore(cur.ps.map(p => ({ ...p, m: boxMotion(p.g, tr.gray(c.canvas, p)) })), boxMotion(cur.bg, tr.gray(c.canvas, cur.bgb)), w); }
+      cur = null; if (n2 % 24 === 0) await tick(); continue;
+    }
     if (c) {
       cx.drawImage(c.canvas, 0, 0);
       const d = cx.getImageData(0, 0, tw, th).data, g = new Float32Array(tw * th);
@@ -61,6 +69,10 @@ export async function analyzeClip(clip, { step = 1, onProgress = () => {}, signa
       let diff = 0; if (prev) for (let j = 0; j < g.length; j += 3) diff += Math.abs(g[j] - prev[j]);
       clip.samples.push({ t: c.timestamp - clip.t0, bright: sum / g.length, sharp: lap / g.length, diff: diff / (g.length / 3), thumb: cv.toDataURL('image/jpeg', .6) });
       prev = g;
+      if (dance) {
+        const ps = tr.people(c.canvas), bgb = { x: 0, y: 0, w: c.canvas.width, h: c.canvas.height * .3 }; for (const p of ps) p.g = tr.gray(c.canvas, p);
+        cur = { s: clip.samples[clip.samples.length - 1], ps, bgb, bg: tr.gray(c.canvas, bgb) }; cur.s.dance = 0;
+      }
     }
     i++; onProgress(.7 * i / times.length);
   }
@@ -110,7 +122,8 @@ export async function analyzeClip(clip, { step = 1, onProgress = () => {}, signa
 }
 
 // 同一次活動的毛片放在一起比較，分數才公平
-export function rankClips(clips) {
+// focus：dance 跳舞多、mix 平均、fun 玩樂多
+export function rankClips(clips, focus = 'dance') {
   const pct = arr => { const s = [...arr].sort((a, b) => a - b); return v => { let lo = 0, hi = s.length; while (lo < hi) { const m = (lo + hi) >> 1; s[m] < v ? lo = m + 1 : hi = m; } return s.length > 1 ? lo / (s.length - 1) : .5; }; };
   const all = clips.flatMap(c => c.samples);
   const pd = pct(all.map(s => s.diff)), psh = pct(all.map(s => s.sharp));
@@ -120,6 +133,9 @@ export function rankClips(clips) {
     const ra = rel(c);
     for (const s of c.samples) {
       let q = .45 * pd(s.diff) + .25 * clamp(ra(s.t) / 2, 0, 1) + .3 * psh(s.sharp);
+      const f = c.voice.find(f => f.t <= s.t + .5 && f.t + .98 > s.t) || { laugh: 0, cheer: 0, speech: 0 };
+      if (s.dance != null && focus !== 'fun') { const d = .78 * s.dance + .12 * psh(s.sharp) + .1 * pd(s.diff) - .1 * Math.max(f.laugh, f.speech * .4); q = focus === 'dance' ? d : (d + q) / 2; }
+      if (focus === 'fun') q += .3 * Math.max(f.laugh, f.cheer) - (s.dance != null ? .2 * s.dance : 0);
       if (s.bright < 28) q -= .6; else if (s.bright < 50) q -= .15; if (s.bright > 235) q -= .3;
       if (psh(s.sharp) < .08) q -= .25;                       // 糊掉
       if (s.diff > maxDiff && psh(s.sharp) < .3) q -= .3;     // 鏡頭亂甩
@@ -132,8 +148,8 @@ export function scoreWindow(c, a, d) {
   let s = c.samples.filter(x => x.t >= a - .4 && x.t <= a + d + .1);
   if (!s.length) s = [c.samples.reduce((p, q) => Math.abs(q.t - a) < Math.abs(p.t - a) ? q : p)];
   let v = mean(s.map(x => x.score)) * .75 + Math.min(...s.map(x => x.score)) * .25;
-  for (const f of c.voice) if (f.t + .97 > a && f.t < a + d) v += .06 * Math.max(f.cheer, f.laugh);
-  return v;
+  v -= .05 * Math.min(2, Math.min(...s.map(x => Math.abs(x.t + .15 - a - d * .45)))); // 讓精彩瞬間落在片段中間
+  return v + (c.fav ? .15 : 0);
 }
 export function candidates(clips, d, stepS = .5) {
   const out = [];
@@ -251,16 +267,16 @@ let uid = 1; export const newId = () => 's' + uid++;
 export function clampSeg(s, clips) { const c = clips.find(c => c.id === s.clip); if (c) s.start = clamp(s.start, 0, Math.max(0, c.dur - (s.d || 0) - .05)); return s; }
 const overlap = (a, ad, b, bd) => a < b + bd && b < a + ad;
 
-export function autoEdit(clips, m, { target = 35, pace = 'mid', voices = 2, keep = [], shuffle = false, order = 'time' } = {}) {
+export function autoEdit(clips, m, { target = 35, pace = 'mid', voices = 1, focus = 'dance', keep = [], shuffle = false, order = 'time' } = {}) {
   const plan = cutPlan(m, target, pace), p = { segs: [], beat0: 0 };
   p.beat0 = m.bestStart(plan.reduce((a, b) => a + b, 0) * m.period);
-  const J = shuffle ? .22 : .015, segs = plan.map(b => ({ id: newId(), beats: b, cx: .5, kind: 'cut' }));
+  const J = shuffle ? .16 : .015, segs = plan.map(b => ({ id: newId(), beats: b, cx: .5, kind: 'cut' }));
   const used = [];
   const take = (s, c) => { Object.assign(s, c); used.push({ clip: s.clip, start: s.start, d: s.beats * m.period }); };
   // 有趣的人聲：放在開頭之後，給足時間把話講完
   let vs = [];
   if (voices) {
-    const pool = voiceMoments(clips).map(v => ({ ...v, r: v.score + Math.random() * J })).sort((a, b) => b.r - a.r);
+    const pool = voiceMoments(clips).map(v => ({ ...v, r: v.score + Math.random() * J + (focus === 'dance' ? .6 * scoreWindow(clips.find(c => c.id === v.clip), v.start, v.len) : 0) })).sort((a, b) => b.r - a.r);
     for (const v of pool) { if (vs.length >= voices) break; if (vs.some(q => q.clip === v.clip && Math.abs(q.start - v.start) < 8)) continue; vs.push(v); }
     const slots = vs.map((_, i) => Math.round(segs.length * (i + 1) / (vs.length + 1)));
     vs.forEach((v, i) => {
@@ -282,7 +298,7 @@ export function autoEdit(clips, m, { target = 35, pace = 'mid', voices = 2, keep
     for (const c of list) {
       let v = c.score + Math.random() * J, bad = false;
       const cl = clips.find(q => q.id === c.clip), fair = Math.max(1, segs.length * cl.dur / total);
-      v -= .16 * (count[c.clip] || 0) / Math.sqrt(fair);
+      v -= (focus === 'dance' ? .07 : .16) * (count[c.clip] || 0) / Math.sqrt(fair);
       for (const u of used) if (u.clip === c.clip) { if (overlap(c.start, d, u.start - .3, u.d + .6)) { bad = true; break; } if (Math.abs(u.start - c.start) < 6) v -= .1; }
       if (bad) v -= 2; if (cl.dur < d) v -= 1;
       if (v > bv) { bv = v; bc = c; }

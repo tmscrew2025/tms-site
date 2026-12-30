@@ -7,7 +7,7 @@ const mmss = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart
 let toastT; const toast = (m, ms = 4200) => { $('#toast').textContent = m; $('#toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('#toast').classList.remove('on'), ms); };
 const guard = fn => async (...a) => { try { await fn(...a); } catch (e) { if (e.name !== 'AbortError') { console.error(e); toast(e.message || '發生錯誤，請再試一次', 7000); } } };
 
-const opt = { target: 35, pace: 'mid', voices: 2 };
+const opt = { target: 35, pace: 'mid', voices: 1, focus: 'dance' };
 const raw = [], songs = [];             // 選單上的項目
 let song = null, clips = [], music = E.NO_MUSIC, P = null, sel = null, tab = 'swap';
 const mix = { music: .85, live: .1 };
@@ -20,9 +20,10 @@ function drawRaw() {
   if (!raw.length) box.append(el('p', { className: 'empty', textContent: '這裡還沒有影片。' }));
   for (const r of raw) {
     const th = r.clip?.samples?.[0]?.thumb || r.thumb, sec = r.clip?.dur || r.sec;
-    box.append(el('button', { className: 'clip' + (r.on ? ' on' : ''), title: r.name, ariaPressed: String(r.on), onclick: () => { r.on = !r.on; drawRaw(); } },
+    box.append(el('div', { className: 'cw' }, el('button', { className: 'clip' + (r.on ? ' on' : ''), title: r.name, ariaPressed: String(r.on), onclick: () => { r.on = !r.on; drawRaw(); } },
       th ? el('img', { src: th, alt: '', referrerPolicy: 'no-referrer', onerror() { this.remove(); } }) : null,
-      el('i', { textContent: '✓' }), el('span', { textContent: r.name + (sec ? '　' + mmss(sec) : '') })));
+      el('i', { textContent: '✓' }), el('span', { textContent: r.name + (sec ? '　' + mmss(sec) : '') })),
+      r.on ? el('button', { className: 'fav' + (r.fav ? ' on' : ''), textContent: r.fav ? '★ 多用這支' : '☆ 多用', ariaPressed: String(!!r.fav), onclick: () => { r.fav = !r.fav; drawRaw(); } }) : null));
   }
   const on = raw.filter(r => r.on), s = on.reduce((a, r) => a + (r.clip?.dur || r.sec || 0), 0), mb = on.reduce((a, r) => a + (r.size || 0), 0) / 1e6;
   $('#rawCount').textContent = raw.length ? `已選 ${on.length} 支` + (s ? `，共 ${mmss(s)}` : '') + (mb ? `，${mb > 1000 ? f1(mb / 1000) + ' GB' : Math.round(mb) + ' MB'}` : '') : '';
@@ -79,7 +80,7 @@ const openDrive = guard(async (kind, id, trail = []) => {
 });
 const known = new Map();
 $$('[data-drive]').forEach(b => b.onclick = () => openDrive(b.dataset.drive));
-for (const [id, k, num] of [['#optLen', 'target', 1], ['#optPace', 'pace'], ['#optVoice', 'voices', 1]]) $(id).onclick = e => { const b = e.target.closest('button'); if (!b) return; $$(id + ' button').forEach(x => x.classList.toggle('on', x === b)); opt[k] = num ? +b.dataset.v : b.dataset.v; };
+for (const [id, k, num] of [['#optLen', 'target', 1], ['#optPace', 'pace'], ['#optVoice', 'voices', 1], ['#optFocus', 'focus']]) $(id).onclick = e => { const b = e.target.closest('button'); if (!b) return; $$(id + ' button').forEach(x => x.classList.toggle('on', x === b)); opt[k] = num ? +b.dataset.v : b.dataset.v; };
 
 // ───────── 進度視窗 ─────────
 let ctrl = null;
@@ -103,7 +104,7 @@ $('#auto').onclick = guard(async () => {
     prog(0, '分析音樂節拍…'); const m = await prepMusic(song);
     const total = items.reduce((a, r) => a + (r.size || 1), 0), dl = new Map(), an = new Map(); let nowName = '';
     const show = () => { let a = 0, b = 0; for (const r of items) { a += (dl.get(r) || 0) * (r.size || 1); b += (an.get(r) || 0) * (r.size || 1); } const left = items.filter(r => !r.clip && !bad.some(x => x.r === r)).length; prog(.5 * a / total + .5 * b / total, (left ? `還剩 ${left} 支` : '挑選片段中') + (nowName ? `，正在看「${nowName}」` : '')); };
-    const step = items.reduce((a, r) => a + (r.sec || 60), 0) > 2700 ? 2 : 1;
+    const step = clamp(items.reduce((a, r) => a + (r.sec || 60), 0) / 1500, 1, 3);
     // 同時下載 3 支，下載好就排隊分析
     let chain = Promise.resolve(), qi = 0;
     const work = async () => {
@@ -124,10 +125,12 @@ $('#auto').onclick = guard(async () => {
     const cs = items.map(r => r.clip).filter(Boolean);
     if (!cs.length) throw new Error(bad[0]?.e.message || '沒有可以用的影片');
     if (cs.reduce((a, c) => a + c.dur, 0) < 8) throw new Error('毛片加起來太短，請多選幾支');
-    clips = cs; music = m; E.rankClips(clips);
+    for (const r of items) if (r.clip) r.clip.fav = !!r.fav;
+    clips = cs; music = m; E.rankClips(clips, opt.focus);
     hist = []; fut = []; P = E.autoEdit(clips, music, opt); sel = P.segs[0].id;
   });
   drawRaw(); $('#goEdit').disabled = false; view('edit'); draw(); player.seek(0);
+  if (!bad.length && clips.some(c => !c.danceModel)) toast('舞蹈辨識沒有載入成功，這次只用畫面動態挑選。請確認網路後重新整理再試。', 9000);
   if (bad.length) toast(`有 ${bad.length} 支影片沒用到：${bad[0].r.name}，${bad[0].e.message}`, 9000);
 });
 function ask(t, s) { return new Promise(ok => { const d = el('dialog', {}, el('h3', { textContent: t }), el('p', { textContent: s }), el('div', { className: 'row' }, el('button', { className: 'btn hot', textContent: '好', onclick: () => { d.close('y'); } }), el('button', { className: 'btn alt', textContent: '先不要', onclick: () => d.close() }))); d.onclose = () => { d.remove(); ok(d.returnValue === 'y'); }; document.body.append(d); d.showModal(); }); }

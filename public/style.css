@@ -20,11 +20,12 @@ nav button{color:#fff;padding:8px 22px;border-radius:99px;font-weight:700;min-he
 .clip{position:relative;aspect-ratio:3/4;border-radius:14px;overflow:hidden;background:var(--orl);padding:0;text-align:start;opacity:.5}
 .clip.on{opacity:1;box-shadow:0 0 0 3px var(--or)}.clip img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .clip span{position:absolute;inset:auto 0 0;padding:18px 8px 6px;font-size:13px;line-height:1.3;color:#fff;background:linear-gradient(transparent,#2b1b10e0);overflow-wrap:anywhere}
+.cw{display:flex;flex-direction:column;gap:4px}.fav{min-height:40px;border-radius:12px;background:var(--bg);font-size:14px;font-weight:700}.fav.on{background:var(--yl)}
 .clip i{position:absolute;top:6px;inset-inline-end:6px;width:26px;height:26px;border-radius:50%;background:#fff;color:#fff;display:grid;place-items:center;font-style:normal;font-weight:900}.clip.on i{background:var(--or)}
 .song{display:flex;align-items:center;gap:10px;border-radius:14px;padding:6px 8px}.song.on{background:var(--yll);box-shadow:inset 0 0 0 2px var(--yl)}
 .song .nm{flex:1;text-align:start;min-height:44px;overflow-wrap:anywhere;font-weight:500}.song .pv{width:44px;height:44px;border-radius:50%;background:var(--bll);color:#14566d;flex:none}
 .song small{color:var(--mute);font-size:13px;white-space:nowrap}
-#go{position:fixed;inset:auto 0 0;display:flex;flex-wrap:wrap;align-items:end;justify-content:center;gap:10px 28px;padding:12px 24px;background:var(--orl);z-index:3}
+#go{position:fixed;inset:auto 0 0;display:flex;flex-wrap:wrap;align-items:end;justify-content:center;gap:10px 20px;padding:12px 24px;background:var(--orl);z-index:3}
 fieldset{border:0;padding:0;margin:0}legend{font-size:14px;font-weight:700;padding:0;margin-bottom:3px}
 .seg{display:flex;background:#fff;border-radius:99px;padding:3px}.seg button{min-height:40px;padding:4px 16px;border-radius:99px;font-weight:700;white-space:nowrap}.seg .on{background:var(--bl);color:#fff}
 .big{background:var(--or);color:#fff;font-weight:900;font-size:20px;border-radius:99px;padding:10px 40px;min-height:52px}
