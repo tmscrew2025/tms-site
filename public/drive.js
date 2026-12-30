@@ -5,6 +5,18 @@ const KEEP_DAYS = 7;
 let token = null, tokenExp = 0, client = null;
 
 export const folderId = s => (String(s || '').match(/folders\/([\w-]+)/) || String(s || '').match(/[?&]id=([\w-]+)/) || String(s || '').match(/^\s*([\w-]{15,})\s*$/) || [])[1] || '';
+export const folderSet = s => !!folderId(s) || /^name:./.test(s || '');
+const found = {};
+// 把設定（網址或 name:名稱）換成資料夾 ID；用名稱找時需要先登入
+export async function resolveFolder(s) {
+  if (!/^name:/.test(s)) return folderId(s);
+  if (found[s]) return found[s];
+  const name = s.slice(5).trim(), esc = t => t.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  const q = new URLSearchParams({ q: `mimeType='application/vnd.google-apps.folder' and trashed=false and name='${esc(name)}'` + (CONFIG.owner ? ` and '${esc(CONFIG.owner)}' in owners` : ''), fields: 'files(id,name)', pageSize: '10', orderBy: 'modifiedTime desc', supportsAllDrives: 'true', includeItemsFromAllDrives: 'true' });
+  const f = (await (await api('https://www.googleapis.com/drive/v3/files?' + q)).json()).files.filter(f => f.name === name);
+  if (!f.length) throw new Error(`在你的雲端找不到「${name}」資料夾，請確認登入的帳號有被分享這個資料夾`);
+  return found[s] = f[0].id;
+}
 export function getSettings() {
   let o = {};
   try { o = JSON.parse(localStorage.getItem('tms-cut-settings') || '{}'); } catch {}

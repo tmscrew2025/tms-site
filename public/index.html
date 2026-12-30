@@ -50,10 +50,10 @@
 </main>
 
 <dialog id="busy"><h3 id="busyT">處理中</h3><progress id="busyP" max="1" value="0"></progress><p id="busyS" class="muted"></p><button id="busyX" class="btn alt">取消</button></dialog>
-<dialog id="setD"><h3>連接 Google 雲端</h3><p class="muted">由管理的人填一次。填好後按「複製設定檔」，把內容貼進網站的 config.js 再上傳，所有員工就不用自己填。</p>
+<dialog id="setD"><h3>連接 Google 雲端</h3><p class="muted">已經設定好了，一般不用改。這裡的修改只存在這台電腦；要改成所有員工都一樣，請改網站的 config.js。</p>
   <label>Google 用戶端 ID<input id="sId" placeholder="1234-abc.apps.googleusercontent.com" autocomplete="off"></label>
-  <label>毛片資料夾網址<input id="sRaw" placeholder="https://drive.google.com/drive/folders/…" autocomplete="off"></label>
-  <label>背景音樂資料夾網址<input id="sMus" placeholder="https://drive.google.com/drive/folders/…" autocomplete="off"></label>
+  <label>毛片資料夾（網址，或 name:資料夾名稱）<input id="sRaw" placeholder="https://drive.google.com/drive/folders/…" autocomplete="off"></label>
+  <label>背景音樂資料夾（網址，或 name:資料夾名稱）<input id="sMus" placeholder="https://drive.google.com/drive/folders/…" autocomplete="off"></label>
   <div class="row"><button class="btn" id="sSave">儲存</button><button class="btn alt" id="sCopy">複製設定檔</button><button class="btn alt" id="sClean">清除已下載影片</button><button class="btn alt" id="sClose">關閉</button></div><p id="sMsg" class="muted"></p></dialog>
 <dialog id="outD"><h3 id="outT">輸出影片</h3><div id="outB"></div></dialog>
 <div id="toast" role="status"></div>

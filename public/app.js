@@ -59,17 +59,19 @@ document.addEventListener('drop', e => { if (!e.dataTransfer.files.length) retur
 
 const openDrive = guard(async (kind, id, trail = []) => {
   const st = D.getSettings();
-  if (!st.clientId || !D.folderId(kind === 'raw' ? st.rawFolder : st.musicFolder)) { openSettings(); return; }
+  if (!st.clientId || !D.folderSet(kind === 'raw' ? st.rawFolder : st.musicFolder)) { openSettings(); return; }
   if (!D.signedIn()) await D.signIn();
-  id ||= D.folderId(kind === 'raw' ? st.rawFolder : st.musicFolder);
   const box = $(kind === 'raw' ? '#rawPath' : '#musPath'); box.textContent = '讀取中…';
-  let r; try { r = await D.listFolder(id); } catch (e) { box.textContent = ''; throw e; }
+  let r; try {
+    id ||= await D.resolveFolder(kind === 'raw' ? st.rawFolder : st.musicFolder); r = await D.listFolder(id);
+    if (kind === 'raw') { const mus = await D.resolveFolder(st.musicFolder).catch(() => ''); r.folders = r.folders.filter(f => f.id !== mus); } // 音樂資料夾不用出現在毛片這邊
+  } catch (e) { box.textContent = ''; throw e; }
   box.replaceChildren(...(trail.length ? [el('button', { textContent: '← 上一層', onclick: () => { const t = trail.slice(0, -1); openDrive(kind, trail[trail.length - 1], t); } })] : []),
     ...r.folders.map(f => el('button', { textContent: '📁 ' + f.name, onclick: () => openDrive(kind, f.id, [...trail, id]) })));
   if (kind === 'raw') {
     const old = raw.filter(x => x.blob && !x.file); raw.length = 0; raw.push(...old);
     for (const f of r.videos) raw.push(known.get(f.id) || { id: f.id, name: f.name, size: +f.size || 0, file: f, on: true, thumb: f.thumbnailLink, sec: (+f.videoMediaMetadata?.durationMillis || 0) / 1000 });
-    drawRaw(); if (!r.videos.length && !r.folders.length) toast('這個資料夾裡沒有影片');
+    drawRaw(); if (!r.videos.length && !r.folders.length) toast('這個資料夾裡還沒有影片');
   } else {
     for (const f of r.audios) if (!songs.some(s => s.id === f.id)) songs.push({ id: f.id, name: f.name, file: f });
     songs.sort(natural); song ||= songs[0]; drawSongs(); if (!r.audios.length && !r.folders.length) toast('這個資料夾裡沒有音樂');
@@ -302,10 +304,10 @@ $('#outD').onclose = () => $('#outB video')?.pause();
 
 // ───────── 設定 ─────────
 function openSettings() { const s = D.getSettings(); $('#sId').value = s.clientId; $('#sRaw').value = s.rawFolder; $('#sMus').value = s.musicFolder; $('#sMsg').textContent = ''; $('#setD').showModal(); }
-const readSet = () => ({ clientId: $('#sId').value.trim(), rawFolder: $('#sRaw').value.trim(), musicFolder: $('#sMus').value.trim() });
+const readSet = () => ({  clientId: $('#sId').value.trim(), rawFolder: $('#sRaw').value.trim(), musicFolder: $('#sMus').value.trim() });
 $('#openSet').onclick = openSettings; $('#sClose').onclick = () => $('#setD').close();
-$('#sSave').onclick = () => { const o = readSet(), m = !/\.apps\.googleusercontent\.com$/.test(o.clientId) ? '用戶端 ID 應該以 .apps.googleusercontent.com 結尾' : !D.folderId(o.rawFolder) ? '毛片資料夾網址看起來不對' : !D.folderId(o.musicFolder) ? '音樂資料夾網址看起來不對' : ''; if (m) return $('#sMsg').textContent = m; D.saveSettings(o); D.preload(); $('#setD').close(); toast('存好了，現在可以開啟雲端毛片'); };
-$('#sCopy').onclick = async () => { const t = 'export const CONFIG = ' + JSON.stringify(readSet(), null, 2) + ';\n'; try { await navigator.clipboard.writeText(t); $('#sMsg').textContent = '複製好了。打開 config.js，全部換成剛剛複製的內容。'; } catch { $('#sMsg').textContent = t; } };
+$('#sSave').onclick = () => { const o = readSet(), m = !/\.apps\.googleusercontent\.com$/.test(o.clientId) ? '用戶端 ID 應該以 .apps.googleusercontent.com 結尾' : !D.folderSet(o.rawFolder) ? '毛片資料夾網址看起來不對' : !D.folderSet(o.musicFolder) ? '音樂資料夾網址看起來不對' : ''; if (m) return $('#sMsg').textContent = m; D.saveSettings(o); D.preload(); $('#setD').close(); toast('存好了，現在可以開啟雲端毛片'); };
+$('#sCopy').onclick = async () => { const t = 'export const CONFIG = ' + JSON.stringify({ ...readSet(), owner: 'tmscrew2025@gmail.com' }, null, 2) + ';\n'; try { await navigator.clipboard.writeText(t); $('#sMsg').textContent = '複製好了。打開 config.js，全部換成剛剛複製的內容。'; } catch { $('#sMsg').textContent = t; } };
 $('#sClean').onclick = guard(async () => { const n = await D.cleanCache(true); $('#sMsg').textContent = `清掉了 ${f1(n / 1e9)} GB。已經選進來的雲端毛片要重新整理網頁後再下載。`; });
 D.cleanCache(false).catch(() => {}); D.preload(); drawRaw(); drawSongs();
 $('#rawList').replaceChildren(el('p', { className: 'empty', textContent: '把同一次課程或活動的 iPhone 毛片選進來。片段多、長短不一都可以。' }));
